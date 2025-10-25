@@ -24,16 +24,22 @@ export default function TaskCard({
     urgent: "bg-red-100 text-red-700",
   };
 
-  const statusIcons = {
-    todo: Circle,
-    "in-progress": Clock,
-    completed: CheckCircle2,
+  // Define which icon to show based on status
+  const getStatusIcon = () => {
+    switch (task.status) {
+      case "completed":
+        return CheckCircle2;
+      case "in-progress":
+        return Clock;
+      default:
+        return Circle;
+    }
   };
 
-  const StatusIcon = statusIcons[task.status];
+  const StatusIcon = getStatusIcon();
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this task?")) return;
+    if (!window.confirm("Are you sure you want to delete this task?")) return;
 
     setIsDeleting(true);
     try {
@@ -123,7 +129,7 @@ export default function TaskCard({
             )}
 
             {/* Labels */}
-            {task.labels.length > 0 && (
+            {task.labels && task.labels.length > 0 && (
               <div className="flex items-center gap-1">
                 <Tag className="w-3 h-3 text-gray-400" />
                 {task.labels.slice(0, 2).map((label, idx) => (

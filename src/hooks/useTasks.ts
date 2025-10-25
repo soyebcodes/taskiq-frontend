@@ -26,17 +26,26 @@ export function useTasks(options: UseTasksOptions = {}) {
 
     try {
       const data = await taskService.getTasks(filters);
-      setTasks(data);
+
+      // ✅ Normalize MongoDB _id to frontend id
+      const normalized = Array.isArray(data)
+        ? data.map((t: any) => ({
+            ...t,
+            id: t._id, // For frontend use
+          }))
+        : [];
+
+      setTasks(normalized);
     } catch (err) {
       const apiError = err as ApiError;
       setError(apiError.message);
       console.error("Failed to fetch tasks:", apiError);
+      setTasks([]);
     } finally {
       setLoading(false);
     }
   }, [filters]);
 
-  // Auto-fetch on mount if enabled
   useEffect(() => {
     if (autoFetch) {
       fetchTasks();
@@ -48,7 +57,9 @@ export function useTasks(options: UseTasksOptions = {}) {
     async (taskData: CreateTaskDto): Promise<Task | null> => {
       try {
         const newTask = await taskService.createTask(taskData);
-        setTasks((prev) => [newTask, ...prev]);
+        setTasks((prev) =>
+          Array.isArray(prev) ? [newTask, ...prev] : [newTask]
+        );
         return newTask;
       } catch (err) {
         const apiError = err as ApiError;
@@ -65,7 +76,9 @@ export function useTasks(options: UseTasksOptions = {}) {
       try {
         const updatedTask = await taskService.updateTask(id, taskData);
         setTasks((prev) =>
-          prev.map((task) => (task.id === id ? updatedTask : task))
+          Array.isArray(prev)
+            ? prev.map((task) => (task.id === id ? updatedTask : task))
+            : [updatedTask]
         );
         return updatedTask;
       } catch (err) {
@@ -81,7 +94,9 @@ export function useTasks(options: UseTasksOptions = {}) {
   const deleteTask = useCallback(async (id: string): Promise<void> => {
     try {
       await taskService.deleteTask(id);
-      setTasks((prev) => prev.filter((task) => task.id !== id));
+      setTasks((prev) =>
+        Array.isArray(prev) ? prev.filter((task) => task.id !== id) : []
+      );
     } catch (err) {
       const apiError = err as ApiError;
       setError(apiError.message);
@@ -94,7 +109,9 @@ export function useTasks(options: UseTasksOptions = {}) {
     try {
       const completedTask = await taskService.completeTask(id);
       setTasks((prev) =>
-        prev.map((task) => (task.id === id ? completedTask : task))
+        Array.isArray(prev)
+          ? prev.map((task) => (task.id === id ? completedTask : task))
+          : [completedTask]
       );
     } catch (err) {
       const apiError = err as ApiError;
@@ -103,7 +120,6 @@ export function useTasks(options: UseTasksOptions = {}) {
     }
   }, []);
 
-  // Refresh tasks
   const refreshTasks = useCallback(() => {
     fetchTasks();
   }, [fetchTasks]);

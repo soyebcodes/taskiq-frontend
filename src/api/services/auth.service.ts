@@ -21,12 +21,24 @@ export const authService = {
 
   // Verify token and get current user
   async verifyToken(): Promise<User> {
-    const { data } = await api.get<{ user: User }>("/auth/me");
-    return data.user;
+    try {
+      const { data } = await api.get<{ user: User }>("/auth/me");
+      return data.user;
+    } catch (error: any) {
+      // If endpoint doesn't exist (404), try to use cached user
+      if (error.statusCode === 404) {
+        const cachedUser = localStorage.getItem("user");
+        if (cachedUser) {
+          return JSON.parse(cachedUser);
+        }
+      }
+      throw error;
+    }
   },
 
   // Logout (client-side only for JWT)
   logout(): void {
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
   },
 };

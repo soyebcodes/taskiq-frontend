@@ -3,7 +3,7 @@ export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
 export interface Task {
   id: string;
-  userId: string;
+  userId: string; // This matches the transformed backend response
   projectId?: string;
   title: string;
   description?: string;

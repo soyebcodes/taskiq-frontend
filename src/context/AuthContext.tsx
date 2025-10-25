@@ -22,7 +22,6 @@ interface AuthContextValue {
   refetchUser: () => Promise<void>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
 interface AuthProviderProps {
@@ -46,8 +45,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setUser(userData);
     } catch (error) {
       console.error("Token verification failed:", error);
+
+      // OPTION 1: Clear token and require re-login
       localStorage.removeItem("token");
       setUser(null);
+
+      // OPTION 2: Use cached user data (if you store it)
+      // const cachedUser = localStorage.getItem('user');
+      // if (cachedUser) {
+      //   setUser(JSON.parse(cachedUser));
+      // }
     } finally {
       setLoading(false);
     }
@@ -55,7 +62,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Initialize auth on mount
   useEffect(() => {
-    verifyAndFetchUser();
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    // TEMPORARY FIX: Skip verification if endpoint doesn't exist
+    // Comment this out once you add /auth/me to backend
+    const cachedUser = localStorage.getItem("user");
+    if (cachedUser) {
+      try {
+        setUser(JSON.parse(cachedUser));
+      } catch (error) {
+        console.error("Failed to parse cached user:", error);
+        localStorage.removeItem("user");
+      }
+    }
+    setLoading(false);
+
+    // UNCOMMENT when /auth/me is ready:
+    // verifyAndFetchUser();
   }, [verifyAndFetchUser]);
 
   // Login function
@@ -63,6 +91,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const { token, user: userData } = await authService.login(credentials);
       localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(userData)); // Cache user data
       setUser(userData);
     } catch (error) {
       const apiError = error as ApiError;
@@ -75,6 +104,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const { token, user: userData } = await authService.signup(credentials);
       localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(userData)); // Cache user data
       setUser(userData);
     } catch (error) {
       const apiError = error as ApiError;
@@ -85,13 +115,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Logout function
   const logout = useCallback(() => {
     authService.logout();
+    localStorage.removeItem("user"); // Clear cached user
     setUser(null);
   }, []);
 
-  // Refetch user (useful after profile updates)
+  // Refetch user
   const refetchUser = useCallback(async () => {
     try {
       const userData = await authService.verifyToken();
+      localStorage.setItem("user", JSON.stringify(userData)); // Update cache
       setUser(userData);
     } catch (error) {
       console.error("Failed to refetch user:", error);
